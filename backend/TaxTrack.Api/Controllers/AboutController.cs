@@ -9,6 +9,6 @@ public class AboutController : ControllerBase
     [HttpGet]
     public IActionResult Get()
     {
-        return Ok(new { name = "TaxTrack" });
+        return Ok(new { name = "TaxTrack", version = "1.0" });      // 200 OK + JSON
     }
 }
