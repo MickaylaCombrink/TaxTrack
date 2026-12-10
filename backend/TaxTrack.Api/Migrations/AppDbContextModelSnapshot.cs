@@ -92,6 +92,10 @@ namespace TaxTrack.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal>("TaxPaid")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("TaxPayerName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

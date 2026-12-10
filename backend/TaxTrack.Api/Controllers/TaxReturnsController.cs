@@ -2,12 +2,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TaxTrack.Api.Data;
 using TaxTrack.Api.Models;
+using TaxTrack.Api.Services;
 
 namespace TaxTrack.Api.Controllers;
 
 // DTO = the shape of data the client sends us
 public record IncomeDto(string Source, decimal Amount);
-public record CreateReturnDto(string TaxpayerName, int TaxYear, decimal Deductions, List<IncomeDto> Income);
+public record CreateReturnDto(string TaxpayerName, int TaxYear, decimal Deductions, decimal TaxPaid, List<IncomeDto> Income);
+
+public record ReviewDto(bool Approve, string? Reason);
 
 [ApiController]
 [Route("api/returns")]
@@ -27,7 +30,7 @@ public class TaxReturnsController : ControllerBase
         return Ok(returns);
     }
 
-    [HttpGet("{id}")]
+    [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
         var item = await _db.TaxReturns
@@ -50,6 +53,7 @@ public class TaxReturnsController : ControllerBase
             TaxPayerName = dto.TaxpayerName,
             TaxYear = dto.TaxYear,
             Deductions = dto.Deductions,
+            TaxPaid = dto.TaxPaid,
             IncomeItems = dto.Income.Select(i => new IncomeItem
             {
                 Source = i.Source,
@@ -63,4 +67,56 @@ public class TaxReturnsController : ControllerBase
 
         return CreatedAtAction(nameof(GetById), new { id = taxReturn.Id }, taxReturn);
     }
+
+    // 3 more methods
+    [HttpGet("{id:int}/assessment")]
+    public async Task<IActionResult> GetAssessment(int id)
+    {
+        var r = await _db.TaxReturns.Include(x => x.IncomeItems).FirstOrDefaultAsync(x => x.Id == id);
+        if(r == null) return NotFound();
+
+        var total = r.IncomeItems.Sum(i => i.Amount);
+        return Ok(TaxCalculator.Calculate(total, r.Deductions, r.TaxPaid));
+    }
+
+    // another method
+    [HttpPost("{id:int}/submit")]
+    public async Task<IActionResult> Submit(int id)
+    {
+        var r = await _db.TaxReturns.FindAsync(id);
+        if(r == null) return NotFound();
+
+        if(r.Status != "Draft" && r.Status != "Rejected") return BadRequest($"Cannot submit a return that is {r.Status}.");
+
+
+        r.Status = "Submitted";
+        _db.StatusHistory.Add(new StatusHistory { TaxReturnId = id, Status = "Submitted" });
+        await _db.SaveChangesAsync();
+        return Ok(new{r.Id, r.Status});
+    }
+
+    //last method
+    [HttpPost("{id:int}/review")]
+    public async Task<IActionResult> Review(int id, ReviewDto dto)
+    {
+        var r = await _db.TaxReturns.FindAsync(id);
+        if(r == null) return NotFound();
+
+        if(r.Status != "Submitted") return BadRequest($"Cannot review a return that is {r.Status}.");
+
+        if(dto.Approve)
+        {
+            r.Status = "Approved";
+            _db.StatusHistory.Add(new StatusHistory { TaxReturnId = id, Status = "Approved" });
+        }
+        else
+        {
+            r.Status = "Rejected";
+            _db.StatusHistory.Add(new StatusHistory { TaxReturnId = id, Status = "Rejected", Reason = dto.Reason });
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(new{r.Id, r.Status});
+    }
 }
+// Why the checks: a return can't skip stages, so it goes Draft → Submitted → Approved or Rejected. This kind of rule is what you'll meet in the SARS project.

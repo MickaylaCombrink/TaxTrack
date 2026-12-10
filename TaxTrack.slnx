@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/backend/">
     <Project Path="backend/TaxTrack.Api/TaxTrack.Api.csproj" />
+    <Project Path="backend/TaxTrack.Tests/TaxTrack.Tests.csproj" />
   </Folder>
 </Solution>

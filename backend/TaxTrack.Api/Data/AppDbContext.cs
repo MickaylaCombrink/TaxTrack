@@ -18,5 +18,6 @@ public class AppDbContext : DbContext
         // money columns: up to 18 digits, 2 decimal places
         b.Entity<TaxReturn>().Property(x=>x.Deductions).HasPrecision(18,2);
         b.Entity<IncomeItem>().Property(x=>x.Amount).HasPrecision(18,2);
+        b.Entity<TaxReturn>().Property(x => x.TaxPaid).HasPrecision(18,2);
     }
 }
